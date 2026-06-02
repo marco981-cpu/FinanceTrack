@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FinanceTrack — Connexion</title>
+  <style>
+    body{margin:0;background:#0f0f1a;color:#e8eaf6;font-family:'Segoe UI',sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh}
+    .box{width:100%;max-width:420px;padding:28px;border:1px solid rgba(255,255,255,.12);border-radius:18px;background:rgba(17,20,38,.95);box-shadow:0 24px 80px rgba(0,0,0,.45)}
+    h1{margin:0 0 22px;font-size:24px;color:#00d4aa}
+    label{display:block;margin-bottom:10px;font-size:13px;color:#9fa8da;text-transform:uppercase;letter-spacing:.4px}
+    input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#e8eaf6;font-size:15px;outline:none}
+    button{width:100%;padding:14px 16px;margin-top:20px;border:none;border-radius:12px;background:#00d4aa;color:#000;font-size:15px;font-weight:700;cursor:pointer}
+    .hint{margin-top:14px;font-size:13px;color:#9fa8da;line-height:1.5}
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>FinanceTrack</h1>
+    <p>Connectez-vous pour accéder au tableau de bord.</p>
+    <label for="username">Nom d'utilisateur</label>
+    <input id="username" type="text" placeholder="Votre nom" value="Invité">
+    <button onclick="login()">Se connecter</button>
+    <p class="hint">Ce site utilise le stockage local pour enregistrer vos données sur votre ordinateur.</p>
+  </div>
+  <script>
+    function login(){
+      const user=document.getElementById('username').value.trim()||'Invité';
+      localStorage.setItem('currentUser', user);
+      window.location.href='FinanceTrack.html';
+    }
+  </script>
+</body>
+</html>

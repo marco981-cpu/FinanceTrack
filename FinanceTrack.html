@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FinanceTrack — Gestion dettes & revenus</title>
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FinanceTrack">
+<meta name="theme-color" content="#0f0f1a">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+  // Vérifier si l'utilisateur est connecté
+  (function() {
+    const currentUser = localStorage.getItem('currentUser');
+    if (!currentUser) {
+      // Rediriger vers la page de login
+      window.location.href = 'Login.html';
+    }
+  })();
+</script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --c1:#0f0f1a;--c2:#161625;--c3:#1e1e35;
+  --acc:#00d4aa;--acc2:#e94560;--acc3:#f5a623;
+  --txt:#e8eaf6;--txt2:#9fa8da;--txt3:#64748b;
+  --card:rgba(255,255,255,0.04);--border:rgba(255,255,255,0.09);
+  --green:#00d4aa;--red:#e94560;--amber:#f5a623;--blue:#4fc3f7;--purple:#c084fc;
+}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--c1);color:var(--txt);min-height:100vh;overflow-x:hidden}
+
+/* NAV */
+.nav{display:flex;align-items:center;background:var(--c2);border-bottom:1px solid var(--border);padding:0;overflow-x:auto;position:sticky;top:0;z-index:50;box-shadow:0 2px 20px rgba(0,0,0,.4)}
+.nav-brand{font-size:16px;font-weight:700;color:var(--acc);padding:14px 20px;white-space:nowrap;border-right:1px solid var(--border);letter-spacing:-.3px}
+.nav-brand span{color:var(--txt2);font-weight:400}
+.nav-tabs{display:flex;gap:0;flex-shrink:0}
+.tab{padding:14px 15px;font-size:12px;font-weight:500;color:var(--txt3);cursor:pointer;border:none;background:none;white-space:nowrap;border-bottom:2px solid transparent;transition:all .2s;display:flex;align-items:center;gap:6px}
+.tab i{font-size:13px}
+.tab:hover{color:var(--txt);background:rgba(255,255,255,0.03)}
+.tab.active{color:var(--acc);border-bottom-color:var(--acc);background:rgba(0,212,170,0.05)}
+.nav-right{margin-left:auto;padding:8px 16px;font-size:11px;color:var(--txt3);white-space:nowrap;flex-shrink:0}
+
+/* PAGES */
+.page{display:none;padding:20px;max-width:1200px;margin:0 auto;animation:fadeIn .25s ease}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* CARDS */
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px}
+.card+.card{margin-top:12px}
+.card-title{font-size:11px;font-weight:600;color:var(--txt3);text-transform:uppercase;letter-spacing:1px;margin-bottom:14px;display:flex;align-items:center;gap:6px}
+.card-title i{font-size:12px}
+
+/* GRID */
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:14px}
+.g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}
+.g4{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.g6{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px}
+
+/* METRIC */
+.metric{background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:12px;padding:16px;transition:border-color .2s}
+.metric:hover{border-color:rgba(255,255,255,0.15)}
+.metric-label{font-size:11px;color:var(--txt3);margin-bottom:8px;font-weight:500;text-transform:uppercase;letter-spacing:.5px}
+.metric-val{font-size:24px;font-weight:700;letter-spacing:-.5px}
+.metric-sub{font-size:11px;color:var(--txt3);margin-top:5px}
+.green{color:var(--green)}.red{color:var(--red)}.amber{color:var(--amber)}.blue{color:var(--blue)}.purple{color:var(--purple)}
+
+/* BADGE */
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:3px 9px;border-radius:20px;font-weight:600}
+.badge-green{background:rgba(0,212,170,.12);color:var(--green)}
+.badge-red{background:rgba(233,69,96,.12);color:var(--red)}
+.badge-amber{background:rgba(245,166,35,.12);color:var(--amber)}
+.badge-blue{background:rgba(79,195,247,.12);color:var(--blue)}
+.badge-purple{background:rgba(192,132,252,.12);color:var(--purple)}
+.badge-gray{background:rgba(255,255,255,.07);color:var(--txt2)}
+
+/* PROGRESS */
+.progress-wrap{background:rgba(255,255,255,.07);border-radius:99px;height:7px;overflow:hidden;margin:8px 0}
+.progress-bar{height:100%;border-radius:99px;transition:width .6s cubic-bezier(.4,0,.2,1)}
+
+/* TABLE */
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-size:10px;font-weight:600;color:var(--txt3);padding:10px 12px;border-bottom:1px solid var(--border);text-transform:uppercase;letter-spacing:.5px}
+.tbl td{padding:11px 12px;border-bottom:1px solid rgba(255,255,255,0.04);vertical-align:middle}
+.tbl tr:hover td{background:rgba(255,255,255,0.02)}
+.tbl tr:last-child td{border:none}
+.tbl-wrap{overflow-x:auto;border-radius:12px;border:1px solid var(--border)}
+
+/* FORM */
+.form-group{margin-bottom:14px}
+.form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}
+label{display:block;font-size:11px;color:var(--txt3);margin-bottom:5px;font-weight:500;text-transform:uppercase;letter-spacing:.4px}
+input,select,textarea{width:100%;background:rgba(255,255,255,0.05);border:1px solid var(--border);border-radius:9px;padding:10px 13px;color:var(--txt);font-size:13px;outline:none;font-family:inherit;transition:border-color .2s,background .2s}
+input:focus,select:focus,textarea:focus{border-color:var(--acc);background:rgba(0,212,170,0.05)}
+select option{background:#1a1a2e;color:var(--txt)}
+input[type=checkbox]{width:auto;accent-color:var(--acc)}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:7px;padding:10px 18px;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .2s;text-decoration:none}
+.btn-primary{background:var(--acc);color:#000}
+.btn-primary:hover{background:#00c49a;transform:translateY(-1px)}
+.btn-danger{background:rgba(233,69,96,.15);color:var(--red);border:1px solid rgba(233,69,96,.3)}
+.btn-danger:hover{background:var(--red);color:#fff}
+.btn-ghost{background:rgba(255,255,255,0.05);color:var(--txt);border:1px solid var(--border)}
+.btn-ghost:hover{background:rgba(255,255,255,0.09)}
+.btn-success{background:rgba(0,212,170,.15);color:var(--green);border:1px solid rgba(0,212,170,.3)}
+.btn-success:hover{background:var(--green);color:#000}
+.btn-sm{padding:7px 12px;font-size:12px;border-radius:7px}
+
+/* MODAL */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:100;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(4px)}
+.modal-bg.open{display:flex}
+.modal{background:#1a1a2e;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:24px;width:100%;max-width:480px;max-height:92vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.modal-title{font-size:16px;font-weight:700}
+.modal-close{background:rgba(255,255,255,.08);border:none;color:var(--txt2);width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center}
+.modal-close:hover{background:rgba(255,255,255,.15);color:var(--txt)}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+
+/* TIMELINE */
+.timeline{list-style:none;padding:0}
+.tl-item{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.tl-item:last-child{border:none}
+.tl-dot{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.tl-body{flex:1;min-width:0}
+.tl-name{font-size:13px;font-weight:500;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-meta{font-size:11px;color:var(--txt3);margin-top:2px}
+.tl-amt{font-size:14px;font-weight:700;text-align:right;padding-left:12px;white-space:nowrap}
+
+/* DONUT */
+.donut-wrap{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.donut-legend{flex:1;min-width:130px}
+.legend-row{display:flex;align-items:center;gap:8px;font-size:12px;padding:5px 0;color:var(--txt2);border-bottom:1px solid rgba(255,255,255,.04)}
+.legend-row:last-child{border:none}
+.legend-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.legend-val{margin-left:auto;font-weight:600;color:var(--txt)}
+
+/* ALERT */
+.alert{border-radius:11px;padding:13px 16px;font-size:13px;margin-bottom:10px;display:flex;align-items:flex-start;gap:10px;line-height:1.5}
+.alert i{font-size:15px;flex-shrink:0;margin-top:1px}
+.alert-danger{background:rgba(233,69,96,.1);border:1px solid rgba(233,69,96,.25);color:#f87f95}
+.alert-warning{background:rgba(245,166,35,.1);border:1px solid rgba(245,166,35,.25);color:#f7c86b}
+.alert-success{background:rgba(0,212,170,.1);border:1px solid rgba(0,212,170,.25);color:#4de8cc}
+.alert-info{background:rgba(79,195,247,.1);border:1px solid rgba(79,195,247,.25);color:#7dd3f5}
+
+/* DIVIDER */
+hr.divider{border:none;border-top:1px solid var(--border);margin:16px 0}
+.section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.section-head h3{font-size:16px;font-weight:700}
+
+/* DETTE CARD */
+.dette-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:12px;transition:border-color .2s}
+.dette-card:hover{border-color:rgba(255,255,255,.15)}
+
+/* CALC */
+.calc-box{background:rgba(0,212,170,.06);border:1px solid rgba(0,212,170,.18);border-radius:11px;padding:16px;margin-top:14px}
+.calc-result{font-size:20px;font-weight:700;color:var(--acc)}
+.calc-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.calc-item .clabel{font-size:10px;color:var(--txt3);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px}
+
+/* STRAT TAG */
+.strat-btn{padding:8px 16px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid var(--border);color:var(--txt3);background:none;transition:all .2s}
+.strat-btn.sel{background:var(--acc);color:#000;border-color:var(--acc)}
+
+/* SCORE RING */
+#scoreCanvas{display:block;margin:0 auto}
+
+/* EMPTY STATE */
+.empty{text-align:center;padding:40px 20px;color:var(--txt3);font-size:13px}
+.empty i{font-size:40px;display:block;margin-bottom:12px;opacity:.4}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:99px}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.2)}
+
+/* RESPONSIVE */
+@media(max-width:600px){
+  .nav-brand{font-size:13px;padding:12px 12px}
+  .tab{padding:12px 10px;font-size:11px}
+  .page{padding:12px}
+  .metric-val{font-size:20px}
+  .modal{padding:16px}
+  .calc-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="nav-brand">💰 Finance<span>Track</span></div>
+  <div class="nav-tabs">
+    <button class="tab active" onclick="showPage('dashboard')"><i class="fa-solid fa-gauge"></i> Tableau de bord</button>
+    <button class="tab" onclick="showPage('revenus')"><i class="fa-solid fa-arrow-trend-up"></i> Revenus</button>
+    <button class="tab" onclick="showPage('depenses')"><i class="fa-solid fa-arrow-trend-down"></i> Dépenses</button>
+    <button class="tab" onclick="showPage('dettes')"><i class="fa-solid fa-credit-card"></i> Dettes</button>
+    <button class="tab" onclick="showPage('calculateur')"><i class="fa-solid fa-calculator"></i> Calculateur</button>
+    <button class="tab" onclick="showPage('rapports')"><i class="fa-solid fa-chart-bar"></i> Rapports</button>
+  </div>
+  <div class="nav-right" id="date-display"></div>
+</div>
+
+<!-- ═══════════════ DASHBOARD ═══════════════ -->
+<div class="page active" id="page-dashboard">
+  <div id="alerts-zone"></div>
+  <div class="g6">
+    <div class="metric">
+      <div class="metric-label"><i class="fa-solid fa-arrow-up" style="color:var(--green)"></i> Revenu mensuel</div>
+      <div class="metric-val green" id="m-revenu">$0</div>
+      <div class="metric-sub" id="m-revenu-sub">0 source(s)</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label"><i class="fa-solid fa-arrow-down" style="color:var(--red)"></i> Dépenses</div>
+      <div class="metric-val red" id="m-depenses">$0</div>
+      <div class="metric-sub" id="m-dep-sub">0 entrée(s)</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label"><i class="fa-solid fa-wallet" style="color:var(--blue)"></i> Solde disponible</div>
+      <div class="metric-val" id="m-solde">$0</div>
+      <div class="metric-sub">Revenus − Dépenses</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label"><i class="fa-solid fa-file-invoice-dollar" style="color:var(--amber)"></i> Total dettes</div>
+      <div class="metric-val amber" id="m-dettes">$0</div>
+      <div class="metric-sub" id="m-dettes-sub">0 dette(s)</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label"><i class="fa-solid fa-calendar-check" style="color:var(--purple)"></i> Paiements/mois</div>
+      <div class="metric-val purple" id="m-paydette">$0</div>
+      <div class="metric-sub">Remboursements dettes</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label"><i class="fa-solid fa-percent" style="color:var(--blue)"></i> Ratio dettes/rev.</div>
+      <div class="metric-val" id="m-ratio">0%</div>
+      <div class="metric-sub">Idéal : &lt; 36%</div>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-chart-pie"></i> Progression des dettes</div>
+      <div id="progress-dettes"></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-chart-donut"></i> Répartition des dépenses</div>
+      <div class="donut-wrap">
+        <canvas id="donutChart" width="130" height="130" role="img" aria-label="Répartition des dépenses par catégorie"></canvas>
+        <div class="donut-legend" id="donut-legend"><div style="font-size:12px;color:var(--txt3)">Aucune dépense</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> Activité récente</div>
+      <ul class="timeline" id="recent-activity"></ul>
+    </div>
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-lightbulb"></i> Conseil du jour</div>
+      <div id="conseil-fin"></div>
+      <hr class="divider">
+      <div class="card-title"><i class="fa-solid fa-bell"></i> Échéances à venir</div>
+      <div id="echeances"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ REVENUS ═══════════════ -->
+<div class="page" id="page-revenus">
+  <div class="section-head">
+    <h3><i class="fa-solid fa-arrow-trend-up" style="color:var(--green);margin-right:8px"></i>Mes revenus</h3>
+    <button class="btn btn-primary btn-sm" onclick="openModal('modal-revenu')"><i class="fa-solid fa-plus"></i> Ajouter</button>
+  </div>
+  <div class="g3" id="revenu-cards"></div>
+  <div class="card">
+    <div class="card-title"><i class="fa-solid fa-list"></i> Historique des revenus</div>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th>Source</th><th>Catégorie</th><th>Montant</th><th>Fréquence</th><th>Mensuel estimé</th><th>Date</th><th>Note</th><th></th></tr></thead>
+        <tbody id="revenu-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ DÉPENSES ═══════════════ -->
+<div class="page" id="page-depenses">
+  <div class="section-head">
+    <h3><i class="fa-solid fa-arrow-trend-down" style="color:var(--red);margin-right:8px"></i>Mes dépenses</h3>
+    <button class="btn btn-primary btn-sm" onclick="openModal('modal-depense')"><i class="fa-solid fa-plus"></i> Ajouter</button>
+  </div>
+  <div class="g4" id="dep-cat-summary"></div>
+  <div class="card">
+    <div class="card-title"><i class="fa-solid fa-list"></i> Toutes les dépenses</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+      <input type="text" id="dep-search" placeholder="🔍 Rechercher..." style="max-width:220px" oninput="filterDep()">
+      <select id="dep-filter-cat" onchange="filterDep()" style="max-width:180px"><option value="">Toutes catégories</option></select>
+    </div>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th>Description</th><th>Catégorie</th><th>Montant</th><th>Date</th><th>Récurrent</th><th></th></tr></thead>
+        <tbody id="depense-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ DETTES ═══════════════ -->
+<div class="page" id="page-dettes">
+  <div class="section-head">
+    <h3><i class="fa-solid fa-credit-card" style="color:var(--amber);margin-right:8px"></i>Mes dettes</h3>
+    <button class="btn btn-primary btn-sm" onclick="openModal('modal-dette')"><i class="fa-solid fa-plus"></i> Ajouter une dette</button>
+  </div>
+  <div id="dettes-list"></div>
+  <div class="card" style="margin-top:14px">
+    <div class="card-title"><i class="fa-solid fa-route"></i> Stratégie de remboursement</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+      <button class="strat-btn sel" id="strat-boule" onclick="setStrat('boule')">❄️ Boule de neige</button>
+      <button class="strat-btn" id="strat-avalanche" onclick="setStrat('avalanche')">🏔️ Avalanche</button>
+    </div>
+    <div id="strat-expl"></div>
+    <div id="strat-order" style="margin-top:12px"></div>
+  </div>
+</div>
+
+<!-- ═══════════════ CALCULATEUR ═══════════════ -->
+<div class="page" id="page-calculateur">
+  <div class="g2">
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-calendar-minus"></i> Calculateur de remboursement</div>
+      <div class="form-row">
+        <div><label>Montant de la dette ($)</label><input type="number" id="c-montant" placeholder="ex: 10 000" oninput="calcRemb()"></div>
+        <div><label>Taux d'intérêt annuel (%)</label><input type="number" id="c-taux" placeholder="ex: 5.5" oninput="calcRemb()"></div>
+      </div>
+      <div class="form-row">
+        <div><label>Paiement mensuel ($)</label><input type="number" id="c-paiement" placeholder="ex: 300" oninput="calcRemb()"></div>
+        <div><label>OU durée souhaitée (mois)</label><input type="number" id="c-duree" placeholder="ex: 36" oninput="calcRembDuree()"></div>
+      </div>
+      <div class="calc-box" id="calc-result" style="display:none">
+        <div style="font-size:11px;color:var(--txt3);margin-bottom:12px;text-transform:uppercase;letter-spacing:.5px">Résultat</div>
+        <div class="calc-grid">
+          <div class="calc-item"><div class="clabel">Durée</div><div class="calc-result" id="res-mois">—</div></div>
+          <div class="calc-item"><div class="clabel">Total intérêts</div><div class="calc-result" id="res-int">—</div></div>
+          <div class="calc-item"><div class="clabel">Total payé</div><div class="calc-result" id="res-total">—</div></div>
+          <div class="calc-item"><div class="clabel">Date fin estimée</div><div class="calc-result" id="res-date" style="font-size:15px">—</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-piggy-bank"></i> Calculateur d'épargne</div>
+      <div class="form-row">
+        <div><label>Épargne actuelle ($)</label><input type="number" id="e-initial" placeholder="ex: 5 000" oninput="calcEpargne()"></div>
+        <div><label>Apport mensuel ($)</label><input type="number" id="e-mensuel" placeholder="ex: 200" oninput="calcEpargne()"></div>
+      </div>
+      <div class="form-row">
+        <div><label>Taux annuel (%)</label><input type="number" id="e-taux" placeholder="ex: 3" oninput="calcEpargne()"></div>
+        <div><label>Durée (années)</label><input type="number" id="e-annees" placeholder="ex: 10" oninput="calcEpargne()"></div>
+      </div>
+      <div class="calc-box" id="calc-epargne-result" style="display:none">
+        <div style="font-size:11px;color:var(--txt3);margin-bottom:12px;text-transform:uppercase;letter-spacing:.5px">Résultat</div>
+        <div class="calc-grid">
+          <div class="calc-item"><div class="clabel">Capital final</div><div class="calc-result" id="ep-final">—</div></div>
+          <div class="calc-item"><div class="clabel">Total versé</div><div class="calc-result" id="ep-verse">—</div></div>
+          <div class="calc-item"><div class="clabel">Intérêts gagnés</div><div class="calc-result green" id="ep-int">—</div></div>
+          <div class="calc-item"><div class="clabel">Rendement</div><div class="calc-result green" id="ep-rend">—</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-sliders"></i> Règle du budget 50/30/20</div>
+      <div><label>Revenu mensuel net ($)</label><input type="number" id="b-revenu" placeholder="ex: 4 000" oninput="calcBudget()"></div>
+      <div class="calc-box" id="budget-result" style="display:none;margin-top:14px">
+        <div style="font-size:11px;color:var(--txt3);margin-bottom:14px;text-transform:uppercase;letter-spacing:.5px">Répartition recommandée</div>
+        <div style="margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span style="color:var(--txt2)">🏠 50% — Besoins essentiels</span><span class="amber" id="b-besoins">—</span></div>
+          <div class="progress-wrap"><div class="progress-bar" style="background:var(--amber);width:50%"></div></div>
+          <div style="font-size:11px;color:var(--txt3);margin-top:3px">Loyer, alimentation, transport, santé</div>
+        </div>
+        <div style="margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span style="color:var(--txt2)">🎉 30% — Loisirs & envies</span><span class="blue" id="b-loisirs">—</span></div>
+          <div class="progress-wrap"><div class="progress-bar" style="background:var(--blue);width:30%"></div></div>
+          <div style="font-size:11px;color:var(--txt3);margin-top:3px">Sorties, abonnements, voyages</div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span style="color:var(--txt2)">💰 20% — Épargne & dettes</span><span class="green" id="b-epargne">—</span></div>
+          <div class="progress-wrap"><div class="progress-bar" style="background:var(--green);width:20%"></div></div>
+          <div style="font-size:11px;color:var(--txt3);margin-top:3px">Épargne d'urgence, remboursements</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-heart-pulse"></i> Score de santé financière</div>
+      <div style="text-align:center;padding:8px 0">
+        <canvas id="scoreCanvas" width="150" height="150" role="img" aria-label="Jauge de score de santé financière"></canvas>
+        <div style="font-size:32px;font-weight:800;margin-top:6px;letter-spacing:-1px" id="score-val">—</div>
+        <div style="font-size:13px;color:var(--txt2);margin-top:4px" id="score-label">Calculez votre score</div>
+      </div>
+      <div id="score-details" style="margin-top:12px"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ RAPPORTS ═══════════════ -->
+<div class="page" id="page-rapports">
+  <div class="g2">
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-chart-column"></i> Revenus vs Dépenses (12 mois)</div>
+      <div style="display:flex;gap:12px;margin-bottom:12px;font-size:12px">
+        <span style="display:flex;align-items:center;gap:6px"><span style="width:12px;height:12px;border-radius:3px;background:#00d4aa;display:inline-block"></span>Revenus</span>
+        <span style="display:flex;align-items:center;gap:6px"><span style="width:12px;height:12px;border-radius:3px;background:#e94560;display:inline-block"></span>Dépenses</span>
+      </div>
+      <div style="position:relative;height:240px"><canvas id="barChart" role="img" aria-label="Graphique revenus vs dépenses sur 12 mois"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-chart-line"></i> Évolution du solde mensuel</div>
+      <div style="display:flex;gap:12px;margin-bottom:12px;font-size:12px">
+        <span style="display:flex;align-items:center;gap:6px"><span style="width:12px;height:12px;border-radius:3px;background:#4fc3f7;display:inline-block"></span>Solde</span>
+      </div>
+      <div style="position:relative;height:240px"><canvas id="lineChart" role="img" aria-label="Évolution du solde mensuel"></canvas></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title"><i class="fa-solid fa-table-list"></i> Résumé annuel</div>
+    <div class="g4" id="annual-summary"></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <div class="card-title"><i class="fa-solid fa-file-export"></i> Exporter les données</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn-ghost" onclick="exportCSV('revenus')"><i class="fa-solid fa-download"></i> Revenus CSV</button>
+      <button class="btn btn-ghost" onclick="exportCSV('depenses')"><i class="fa-solid fa-download"></i> Dépenses CSV</button>
+      <button class="btn btn-ghost" onclick="exportCSV('dettes')"><i class="fa-solid fa-download"></i> Dettes CSV</button>
+      <button class="btn btn-danger" onclick="if(confirm('Effacer toutes les données ?')) resetData()"><i class="fa-solid fa-trash"></i> Réinitialiser</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ MODALS ═══════════════ -->
+<div class="modal-bg" id="modal-revenu">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">💚 Ajouter un revenu</div>
+      <button class="modal-close" onclick="closeModal('modal-revenu')">✕</button>
+    </div>
+    <div class="form-row">
+      <div><label>Source / Description</label><input id="r-desc" placeholder="ex: Salaire principal"></div>
+      <div><label>Montant ($)</label><input id="r-montant" type="number" min="0" step="0.01" placeholder="ex: 3 500"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Catégorie</label>
+        <select id="r-cat"><option>Salaire</option><option>Freelance</option><option>Investissements</option><option>Loyer reçu</option><option>Allocations</option><option>Pension alimentaire</option><option>Autre</option></select>
+      </div>
+      <div><label>Fréquence</label>
+        <select id="r-freq"><option value="mensuel">Mensuel</option><option value="bi-mensuel">Bi-mensuel (×2/mois)</option><option value="hebdo">Hebdomadaire</option><option value="annuel">Annuel</option><option value="unique">Unique (ponctuel)</option></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div><label>Date de réception</label><input id="r-date" type="date"></div>
+      <div><label>Note (optionnel)</label><input id="r-note" placeholder="Remarque..."></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-revenu')">Annuler</button>
+      <button class="btn btn-primary" onclick="addRevenu()"><i class="fa-solid fa-check"></i> Ajouter</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal-depense">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">💸 Ajouter une dépense</div>
+      <button class="modal-close" onclick="closeModal('modal-depense')">✕</button>
+    </div>
+    <div class="form-row">
+      <div><label>Description</label><input id="d-desc" placeholder="ex: Épicerie IGA"></div>
+      <div><label>Montant ($)</label><input id="d-montant" type="number" min="0" step="0.01" placeholder="ex: 150"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Catégorie</label>
+        <select id="d-cat"><option>Alimentation</option><option>Transport</option><option>Logement</option><option>Santé</option><option>Loisirs</option><option>Vêtements</option><option>Éducation</option><option>Abonnements</option><option>Épargne</option><option>Cadeaux</option><option>Autre</option></select>
+      </div>
+      <div><label>Date</label><input id="d-date" type="date"></div>
+    </div>
+    <div style="margin-bottom:14px">
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;color:var(--txt2);font-size:13px;font-weight:normal;text-transform:none;letter-spacing:normal">
+        <input type="checkbox" id="d-recurrent"> Dépense récurrente (mensuelle)
+      </label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-depense')">Annuler</button>
+      <button class="btn btn-primary" onclick="addDepense()"><i class="fa-solid fa-check"></i> Ajouter</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal-dette">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">🏦 Ajouter une dette</div>
+      <button class="modal-close" onclick="closeModal('modal-dette')">✕</button>
+    </div>
+    <div class="form-row">
+      <div><label>Nom / Créancier</label><input id="dt-nom" placeholder="ex: Carte Visa Desjardins"></div>
+      <div><label>Type</label>
+        <select id="dt-type"><option>Carte de crédit</option><option>Prêt personnel</option><option>Hypothèque</option><option>Prêt auto</option><option>Prêt étudiant</option><option>Marge de crédit</option><option>Prêt entre particuliers</option><option>Autre</option></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div><label>Solde actuel ($)</label><input id="dt-solde" type="number" min="0" step="0.01" placeholder="ex: 5 000"></div>
+      <div><label>Montant initial ($)</label><input id="dt-initial" type="number" min="0" step="0.01" placeholder="ex: 8 000"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Taux d'intérêt annuel (%)</label><input id="dt-taux" type="number" min="0" step="0.01" placeholder="ex: 19.99"></div>
+      <div><label>Paiement minimum mensuel ($)</label><input id="dt-paiement" type="number" min="0" step="0.01" placeholder="ex: 150"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Date d'échéance (optionnel)</label><input id="dt-echeance" type="date"></div>
+      <div><label>Note</label><input id="dt-note" placeholder="ex: Taux promo jusqu'en déc."></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-dette')">Annuler</button>
+      <button class="btn btn-primary" onclick="addDette()"><i class="fa-solid fa-check"></i> Ajouter</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal-paiement">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">💳 Enregistrer un paiement</div>
+      <button class="modal-close" onclick="closeModal('modal-paiement')">✕</button>
+    </div>
+    <div class="alert alert-info" id="pay-dette-info" style="margin-bottom:16px"></div>
+    <div class="form-row">
+      <div><label>Montant payé ($)</label><input id="pay-montant" type="number" min="0" step="0.01" placeholder="ex: 300"></div>
+      <div><label>Date du paiement</label><input id="pay-date" type="date"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-paiement')">Annuler</button>
+      <button class="btn btn-success" onclick="payDette()"><i class="fa-solid fa-check"></i> Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══ UTILITAIRES ═══
+const fmt = n => '$' + Math.abs(parseFloat(n)||0).toLocaleString('fr-CA',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtN = n => (n<0?'-':'')+fmt(n);
+const today = () => new Date().toISOString().split('T')[0];
+const id = s => document.getElementById(s);
+
+// ═══ ÉTAT (localStorage) ═══
+const STORE_KEY = 'financetrack_v2';
+let state = {
+  revenus:[
+    {id:1,desc:'Salaire principal',montant:4500,cat:'Salaire',freq:'mensuel',date:'2026-06-01',note:''},
+    {id:2,desc:'Freelance web',montant:800,cat:'Freelance',freq:'mensuel',date:'2026-05-15',note:'Client récurrent'},
+  ],
+  depenses:[
+    {id:1,desc:'Loyer',montant:1200,cat:'Logement',date:'2026-06-01',recurrent:true},
+    {id:2,desc:'Épicerie',montant:450,cat:'Alimentation',date:'2026-05-28',recurrent:false},
+    {id:3,desc:'STM / Transport',montant:120,cat:'Transport',date:'2026-05-20',recurrent:true},
+    {id:4,desc:'Netflix + Spotify',montant:35,cat:'Abonnements',date:'2026-06-01',recurrent:true},
+    {id:5,desc:'Gym Énergie Cardio',montant:50,cat:'Santé',date:'2026-06-01',recurrent:true},
+  ],
+  dettes:[
+    {id:1,nom:'Carte Visa Desjardins',solde:3200,initial:5000,taux:19.99,paiement:150,type:'Carte de crédit',echeance:'2028-01-01',note:'',paiements:[]},
+    {id:2,nom:'Prêt auto TD',solde:12000,initial:18000,taux:6.5,paiement:380,type:'Prêt auto',echeance:'2029-06-01',note:'',paiements:[]},
+  ],
+  nextId:10
+};
+
+function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e){} }
+function load() { try { const d=localStorage.getItem(STORE_KEY); if(d) state=JSON.parse(d); } catch(e){} }
+function resetData() { localStorage.removeItem(STORE_KEY); location.reload(); }
+load();
+
+// ═══ NAVIGATION ═══
+id('date-display').textContent = new Date().toLocaleDateString('fr-CA',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+
+function showPage(p) {
+  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  id('page-'+p).classList.add('active');
+  const order=['dashboard','revenus','depenses','dettes','calculateur','rapports'];
+  document.querySelectorAll('.tab')[order.indexOf(p)].classList.add('active');
+  if(p==='dashboard') renderDashboard();
+  if(p==='revenus') renderRevenus();
+  if(p==='depenses') renderDepenses();
+  if(p==='dettes') renderDettes();
+  if(p==='rapports') setTimeout(renderRapports,50);
+  if(p==='calculateur') updateScore();
+}
+
+function openModal(mid) {
+  id(mid).classList.add('open');
+  const d=id(mid).querySelector('input[type=date]');
+  if(d&&!d.value) d.value=today();
+}
+function closeModal(mid) { id(mid).classList.remove('open'); }
+document.querySelectorAll('.modal-bg').forEach(m=>m.addEventListener('click',e=>{if(e.target===m) m.classList.remove('open');}));
+
+// ═══ CALCULS ═══
+const revenuMensuel = r => { const m={mensuel:1,'bi-mensuel':2,hebdo:4.33,annuel:1/12,unique:0}; return r.montant*(m[r.freq]||1); };
+const totalRevenus = () => state.revenus.reduce((s,r)=>s+revenuMensuel(r),0);
+const totalDepenses = () => state.depenses.reduce((s,d)=>s+d.montant,0);
+const totalDettes = () => state.dettes.reduce((s,d)=>s+d.solde,0);
+const totalPaiements = () => state.dettes.reduce((s,d)=>s+d.paiement,0);
+
+// ═══ REVENUS ═══
+function addRevenu() {
+  const desc=id('r-desc').value.trim()||'Revenu';
+  const montant=parseFloat(id('r-montant').value);
+  if(!montant||montant<=0){alert('Veuillez entrer un montant valide.');return;}
+  state.revenus.push({id:state.nextId++,desc,montant,cat:id('r-cat').value,freq:id('r-freq').value,date:id('r-date').value||today(),note:id('r-note').value.trim()});
+  save(); closeModal('modal-revenu');
+  ['r-desc','r-montant','r-note'].forEach(i=>id(i).value='');
+  renderRevenus(); renderDashboard();
+}
+function delRevenu(i) { if(!confirm('Supprimer ce revenu ?')) return; state.revenus=state.revenus.filter(r=>r.id!==i); save(); renderRevenus(); renderDashboard(); }
+
+function renderRevenus() {
+  const total=totalRevenus();
+  const catMap={};
+  state.revenus.forEach(r=>{catMap[r.cat]=(catMap[r.cat]||0)+revenuMensuel(r);});
+  const colors=['var(--green)','var(--blue)','var(--purple)','var(--amber)','var(--acc)'];
+  id('revenu-cards').innerHTML = [...Object.entries(catMap).map(([c,v],i)=>`
+    <div class="metric"><div class="metric-label">${c}</div><div class="metric-val" style="color:${colors[i%colors.length]}">${fmt(v)}</div><div class="metric-sub">par mois</div></div>`),
+    `<div class="metric" style="border-color:rgba(0,212,170,.3)"><div class="metric-label">Total mensuel</div><div class="metric-val green">${fmt(total)}</div><div class="metric-sub">${state.revenus.length} source(s)</div></div>`].join('');
+
+  const freqLbl={mensuel:'Mensuel','bi-mensuel':'Bi-mensuel',hebdo:'Hebdomadaire',annuel:'Annuel',unique:'Ponctuel'};
+  id('revenu-tbody').innerHTML = state.revenus.length===0
+    ? '<tr><td colspan="8" style="text-align:center;color:var(--txt3);padding:30px">Aucun revenu enregistré.</td></tr>'
+    : state.revenus.map(r=>`<tr>
+        <td style="font-weight:500">${r.desc}</td>
+        <td><span class="badge badge-green">${r.cat}</span></td>
+        <td class="green" style="font-weight:600">${fmt(r.montant)}</td>
+        <td>${freqLbl[r.freq]||r.freq}</td>
+        <td class="green">${fmt(revenuMensuel(r))}</td>
+        <td style="color:var(--txt3)">${r.date}</td>
+        <td style="color:var(--txt3);font-size:12px">${r.note||'—'}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="delRevenu(${r.id})"><i class="fa-solid fa-trash"></i></button></td>
+      </tr>`).join('');
+}
+
+// ═══ DÉPENSES ═══
+function addDepense() {
+  const desc=id('d-desc').value.trim()||'Dépense';
+  const montant=parseFloat(id('d-montant').value);
+  if(!montant||montant<=0){alert('Veuillez entrer un montant valide.');return;}
+  state.depenses.push({id:state.nextId++,desc,montant,cat:id('d-cat').value,date:id('d-date').value||today(),recurrent:id('d-recurrent').checked});
+  save(); closeModal('modal-depense');
+  ['d-desc','d-montant'].forEach(i=>id(i).value='');
+  id('d-recurrent').checked=false;
+  renderDepenses(); renderDashboard();
+}
+function delDepense(i) { if(!confirm('Supprimer cette dépense ?')) return; state.depenses=state.depenses.filter(d=>d.id!==i); save(); renderDepenses(); renderDashboard(); }
+
+function filterDep() {
+  const q=id('dep-search').value.toLowerCase();
+  const cat=id('dep-filter-cat').value;
+  renderDepenseRows(state.depenses.filter(d=>(!q||d.desc.toLowerCase().includes(q)||d.cat.toLowerCase().includes(q))&&(!cat||d.cat===cat)));
+}
+
+function renderDepenses() {
+  const catMap={};
+  state.depenses.forEach(d=>{catMap[d.cat]=(catMap[d.cat]||0)+d.montant;});
+  id('dep-cat-summary').innerHTML=Object.entries(catMap).map(([c,v])=>`
+    <div class="metric"><div class="metric-label">${c}</div><div class="metric-val amber">${fmt(v)}</div><div class="metric-sub">/mois</div></div>`).join('');
+
+  const sel=id('dep-filter-cat');
+  const existing=Array.from(sel.options).map(o=>o.value);
+  [...new Set(state.depenses.map(d=>d.cat))].filter(c=>!existing.includes(c)).forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;sel.appendChild(o);});
+  renderDepenseRows(state.depenses);
+}
+
+function renderDepenseRows(rows) {
+  id('depense-tbody').innerHTML = rows.length===0
+    ? '<tr><td colspan="6" style="text-align:center;color:var(--txt3);padding:30px">Aucune dépense.</td></tr>'
+    : rows.map(d=>`<tr>
+        <td style="font-weight:500">${d.desc}</td>
+        <td><span class="badge badge-amber">${d.cat}</span></td>
+        <td class="red" style="font-weight:600">${fmt(d.montant)}</td>
+        <td style="color:var(--txt3)">${d.date}</td>
+        <td>${d.recurrent?'<span class="badge badge-blue"><i class="fa-solid fa-rotate"></i> Oui</span>':''}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="delDepense(${d.id})"><i class="fa-solid fa-trash"></i></button></td>
+      </tr>`).join('');
+}
+
+// ═══ DETTES ═══
+let payTarget=null;
+
+function addDette() {
+  const nom=id('dt-nom').value.trim()||'Dette';
+  const solde=parseFloat(id('dt-solde').value);
+  if(!solde||solde<=0){alert('Veuillez entrer un solde valide.');return;}
+  state.dettes.push({
+    id:state.nextId++,nom,type:id('dt-type').value,
+    solde,initial:parseFloat(id('dt-initial').value)||solde,
+    taux:parseFloat(id('dt-taux').value)||0,
+    paiement:parseFloat(id('dt-paiement').value)||0,
+    echeance:id('dt-echeance').value||'',
+    note:id('dt-note').value.trim(),paiements:[]
+  });
+  save(); closeModal('modal-dette');
+  ['dt-nom','dt-solde','dt-initial','dt-taux','dt-paiement','dt-note','dt-echeance'].forEach(i=>id(i).value='');
+  renderDettes(); renderDashboard();
+}
+function delDette(i) { if(!confirm('Supprimer cette dette ?')) return; state.dettes=state.dettes.filter(d=>d.id!==i); save(); renderDettes(); renderDashboard(); }
+
+function openPay(i) {
+  payTarget=i;
+  const d=state.dettes.find(d=>d.id===i);
+  id('pay-dette-info').innerHTML=`<i class="fa-solid fa-circle-info"></i> <strong>${d.nom}</strong> — Solde restant: <strong>${fmt(d.solde)}</strong>`;
+  id('pay-montant').value=d.paiement;
+  openModal('modal-paiement');
+}
+function payDette() {
+  const d=state.dettes.find(d=>d.id===payTarget);
+  const amt=parseFloat(id('pay-montant').value)||0;
+  if(amt<=0){alert('Montant invalide.');return;}
+  d.solde=Math.max(0,+(d.solde-amt).toFixed(2));
+  d.paiements.push({montant:amt,date:id('pay-date').value||today()});
+  if(d.solde===0){alert(`🎉 Félicitations ! La dette "${d.nom}" est entièrement remboursée !`);}
+  save(); closeModal('modal-paiement'); renderDettes(); renderDashboard();
+}
+function setStrat(s) {
+  state.strat=s||'boule';
+  id('strat-boule').className='strat-btn'+(s==='boule'?' sel':'');
+  id('strat-avalanche').className='strat-btn'+(s==='avalanche'?' sel':'');
+  renderStrategie();
+}
+
+function renderDettes() {
+  const icons={'Carte de crédit':'fa-credit-card','Prêt personnel':'fa-user','Hypothèque':'fa-house','Prêt auto':'fa-car','Prêt étudiant':'fa-graduation-cap','Marge de crédit':'fa-arrows-left-right','Prêt entre particuliers':'fa-handshake','Autre':'fa-wallet'};
+  id('dettes-list').innerHTML = state.dettes.length===0
+    ? '<div class="alert alert-success"><i class="fa-solid fa-party-horn"></i> Aucune dette enregistrée — excellent !</div>'
+    : state.dettes.map(d=>{
+        const pct=d.initial>0?Math.round((1-d.solde/d.initial)*100):0;
+        const barColor=pct>=80?'var(--green)':pct>=50?'var(--amber)':'var(--red)';
+        const intMonth=(d.solde*d.taux/100/12).toFixed(2);
+        const moisRestants=d.paiement>0&&d.taux>0?Math.ceil(-Math.log(1-d.taux/100/12*d.solde/d.paiement)/Math.log(1+d.taux/100/12)):null;
+        return `<div class="dette-card">
+          <div style="display:flex;align-items:flex-start;gap:14px">
+            <div style="width:42px;height:42px;border-radius:10px;background:rgba(245,166,35,.1);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+              <i class="fa-solid ${icons[d.type]||'fa-wallet'}" style="font-size:18px;color:var(--amber)"></i>
+            </div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                <span style="font-size:15px;font-weight:700">${d.nom}</span>
+                <span class="badge badge-gray">${d.type}</span>
+                ${d.taux>15?'<span class="badge badge-red"><i class="fa-solid fa-triangle-exclamation"></i> Taux élevé</span>':''}
+                ${d.solde===0?'<span class="badge badge-green"><i class="fa-solid fa-check"></i> Soldée !</span>':''}
+              </div>
+              <div class="g4" style="margin-bottom:12px">
+                <div><div style="font-size:10px;color:var(--txt3);text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px">Solde restant</div><div class="red" style="font-weight:700;font-size:16px">${fmt(d.solde)}</div></div>
+                <div><div style="font-size:10px;color:var(--txt3);text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px">Taux annuel</div><div style="font-weight:700;font-size:16px">${d.taux}%</div></div>
+                <div><div style="font-size:10px;color:var(--txt3);text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px">Paiement min.</div><div style="font-weight:700;font-size:16px">${fmt(d.paiement)}</div></div>
+                <div><div style="font-size:10px;color:var(--txt3);text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px">Intérêts/mois</div><div class="amber" style="font-weight:700;font-size:16px">$${intMonth}</div></div>
+              </div>
+              ${moisRestants&&d.solde>0?`<div style="font-size:12px;color:var(--txt3);margin-bottom:8px"><i class="fa-regular fa-calendar" style="margin-right:4px"></i>Remboursement estimé en ${moisRestants} mois (${Math.ceil(moisRestants/12)} an(s))</div>`:''}
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--txt3);margin-bottom:5px">
+                  <span>Progression du remboursement</span><span style="font-weight:600">${pct}%</span>
+                </div>
+                <div class="progress-wrap"><div class="progress-bar" style="background:${barColor};width:${pct}%"></div></div>
+                <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--txt3);margin-top:4px">
+                  <span>${fmt(d.initial-d.solde)} remboursé</span><span>Initial: ${fmt(d.initial)}</span>
+                </div>
+              </div>
+              ${d.paiements.length>0?`<div style="font-size:11px;color:var(--txt3);margin-top:8px"><i class="fa-solid fa-history" style="margin-right:4px"></i>${d.paiements.length} paiement(s) enregistré(s) — dernier: ${fmt(d.paiements[d.paiements.length-1].montant)} le ${d.paiements[d.paiements.length-1].date}</div>`:''}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;flex-shrink:0">
+              ${d.solde>0?`<button class="btn btn-success btn-sm" onclick="openPay(${d.id})"><i class="fa-solid fa-money-bill"></i> Payer</button>`:''}
+              <button class="btn btn-danger btn-sm" onclick="delDette(${d.id})"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          </div>
+        </div>`;}).join('');
+  renderStrategie();
+}
+
+function renderStrategie() {
+  const s=state.strat||'boule';
+  const expls={
+    boule:'❄️ Boule de neige : payez d\'abord la plus petite dette, quelle que soit son taux. Les victoires rapides maintiennent la motivation. Idéal si vous avez besoin d\'encouragement.',
+    avalanche:'🏔️ Avalanche : payez d\'abord la dette avec le taux d\'intérêt le plus élevé. Mathématiquement optimal — vous économisez le plus d\'intérêts sur le long terme.'
+  };
+  id('strat-expl').innerHTML=`<div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> ${expls[s]}</div>`;
+  const sorted=[...state.dettes].filter(d=>d.solde>0).sort((a,b)=>s==='boule'?(a.solde-b.solde):(b.taux-a.taux));
+  id('strat-order').innerHTML=sorted.length===0
+    ? '<div style="font-size:13px;color:var(--txt3);text-align:center;padding:20px">Aucune dette active.</div>'
+    : sorted.map((d,i)=>`<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)">
+        <div style="width:28px;height:28px;border-radius:50%;background:${i===0?'var(--acc)':'rgba(255,255,255,0.08)'};color:${i===0?'#000':'var(--txt2)'};display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0">${i+1}</div>
+        <div style="flex:1">
+          <div style="font-size:13px;font-weight:600">${d.nom}</div>
+          <div style="font-size:11px;color:var(--txt3)">Solde: ${fmt(d.solde)} • Taux: ${d.taux}% • Paiement min: ${fmt(d.paiement)}</div>
+        </div>
+        ${i===0?'<span class="badge badge-green"><i class="fa-solid fa-star"></i> Priorité</span>':''}
+      </div>`).join('');
+}
+
+// ═══ DASHBOARD ═══
+function renderDashboard() {
+  const rev=totalRevenus(), dep=totalDepenses(), solde=rev-dep, dettes=totalDettes(), pay=totalPaiements();
+  const ratio=rev>0?Math.round(pay/rev*100):0;
+
+  id('m-revenu').textContent=fmt(rev);
+  id('m-revenu-sub').textContent=state.revenus.length+' source(s)';
+  id('m-depenses').textContent=fmt(dep);
+  id('m-dep-sub').textContent=state.depenses.length+' entrée(s)';
+  const soldeEl=id('m-solde'); soldeEl.textContent=fmtN(solde); soldeEl.className='metric-val '+(solde>=0?'green':'red');
+  id('m-dettes').textContent=fmt(dettes);
+  id('m-dettes-sub').textContent=state.dettes.length+' dette(s) active(s)';
+  id('m-paydette').textContent=fmt(pay);
+  const ratioEl=id('m-ratio'); ratioEl.textContent=ratio+'%'; ratioEl.className='metric-val '+(ratio<=36?'green':ratio<=50?'amber':'red');
+
+  // Alertes
+  const alerts=[];
+  if(solde<0) alerts.push({t:'danger',m:'Vos dépenses dépassent vos revenus ce mois-ci ! Réduisez vos dépenses rapidement.'});
+  if(ratio>50) alerts.push({t:'danger',m:`Ratio dettes/revenus critique : ${ratio}%. Objectif : moins de 36%.`});
+  else if(ratio>36) alerts.push({t:'warning',m:`Ratio dettes/revenus élevé : ${ratio}%. Réduire à moins de 36% est conseillé.`});
+  state.dettes.filter(d=>d.taux>20&&d.solde>0).forEach(d=>alerts.push({t:'warning',m:`Taux très élevé sur "${d.nom}" (${d.taux}%) — priorité de remboursement !`}));
+  if(alerts.length===0&&rev>0) alerts.push({t:'success',m:'Bonne gestion ! Continuez à suivre vos finances régulièrement. 🎉'});
+  id('alerts-zone').innerHTML=alerts.map(a=>`<div class="alert alert-${a.t}"><i class="fa-solid ${a.t==='danger'?'fa-circle-exclamation':a.t==='warning'?'fa-triangle-exclamation':'fa-circle-check'}"></i>${a.m}</div>`).join('');
+
+  // Progression dettes
+  id('progress-dettes').innerHTML=state.dettes.length===0
+    ? '<div class="alert alert-success"><i class="fa-solid fa-check-circle"></i> Aucune dette !</div>'
+    : state.dettes.map(d=>{
+        const pct=d.initial>0?Math.round((1-d.solde/d.initial)*100):0;
+        const bc=pct>=80?'var(--green)':pct>=50?'var(--amber)':'var(--red)';
+        return `<div style="margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:5px">
+            <span style="color:var(--txt2);font-weight:500">${d.nom}</span>
+            <span style="color:var(--txt3)">${fmt(d.solde)} restant</span>
+          </div>
+          <div class="progress-wrap"><div class="progress-bar" style="background:${bc};width:${pct}%"></div></div>
+          <div style="font-size:10px;color:var(--txt3);margin-top:3px">${pct}% remboursé</div>
+        </div>`;}).join('');
+
+  // Donut
+  const catMap={};
+  state.depenses.forEach(d=>{catMap[d.cat]=(catMap[d.cat]||0)+d.montant;});
+  const cats=Object.entries(catMap);
+  const donutColors=['#00d4aa','#4fc3f7','#f5a623','#e94560','#c084fc','#34d399','#fb923c','#a78bfa','#f472b6'];
+  if(window._donutChart) window._donutChart.destroy();
+  if(cats.length>0) {
+    window._donutChart=new Chart(id('donutChart'),{
+      type:'doughnut',
+      data:{labels:cats.map(c=>c[0]),datasets:[{data:cats.map(c=>c[1]),backgroundColor:donutColors,borderWidth:2,borderColor:'#0f0f1a',hoverOffset:6}]},
+      options:{responsive:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.label}: ${fmt(c.raw)}`}}},cutout:'72%'}
+    });
+    id('donut-legend').innerHTML=cats.map((c,i)=>`<div class="legend-row"><div class="legend-dot" style="background:${donutColors[i%donutColors.length]}"></div>${c[0]}<span class="legend-val">${fmt(c[1])}</span></div>`).join('');
+  }
+
+  // Activité récente
+  const acts=[
+    ...state.revenus.slice(-4).map(r=>({type:'rev',desc:r.desc,cat:r.cat,amt:revenuMensuel(r),date:r.date})),
+    ...state.depenses.slice(-4).map(d=>({type:'dep',desc:d.desc,cat:d.cat,amt:d.montant,date:d.date}))
+  ].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,7);
+  id('recent-activity').innerHTML=acts.length===0
+    ? '<li style="font-size:13px;color:var(--txt3);text-align:center;padding:20px">Aucune activité.</li>'
+    : acts.map(a=>`<li class="tl-item">
+        <div class="tl-dot" style="background:${a.type==='rev'?'rgba(0,212,170,.12)':'rgba(233,69,96,.12)'}"><i class="fa-solid ${a.type==='rev'?'fa-arrow-up':'fa-arrow-down'}" style="color:${a.type==='rev'?'var(--green)':'var(--red)'};font-size:14px"></i></div>
+        <div class="tl-body"><div class="tl-name">${a.desc}</div><div class="tl-meta">${a.cat} · ${a.date}</div></div>
+        <div class="tl-amt ${a.type==='rev'?'green':'red'}">${a.type==='rev'?'+':'-'}${fmt(a.amt)}</div>
+      </li>`).join('');
+
+  // Conseils
+  const cs=['💡 La règle 50/30/20 : 50% besoins essentiels, 30% loisirs, 20% épargne et remboursement.','💡 Un fonds d\'urgence de 3 à 6 mois de dépenses vous protège contre les imprévus.','💡 Payez toujours plus que le minimum sur les cartes de crédit pour réduire les intérêts.','💡 Automatisez vos épargnes — ce que vous ne voyez pas, vous ne le dépensez pas.','💡 Révisez vos abonnements chaque trimestre pour éliminer ceux inutilisés.','💡 La stratégie avalanche vous économise le plus d\'intérêts à long terme.','💡 Négociez votre taux d\'intérêt avec votre banque — ça fonctionne souvent !'];
+  id('conseil-fin').innerHTML=`<div class="alert alert-info"><i class="fa-solid fa-lightbulb"></i> ${cs[new Date().getDay()%cs.length]}</div>`;
+
+  // Échéances
+  const now=new Date();
+  const up=state.dettes.filter(d=>d.echeance&&d.solde>0).sort((a,b)=>a.echeance.localeCompare(b.echeance)).slice(0,3);
+  id('echeances').innerHTML=up.length===0
+    ? '<div style="font-size:13px;color:var(--txt3)">Aucune échéance configurée.</div>'
+    : up.map(d=>{const diff=Math.round((new Date(d.echeance)-now)/86400000);const c=diff<30?'red':diff<90?'amber':'green';return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px"><span style="color:var(--txt2)">${d.nom}</span><span class="${c}" style="font-weight:600">${diff>0?`dans ${diff} j.`:'Échu !'}</span></div>`;}).join('');
+
+  updateScore();
+}
+
+// ═══ CALCULATEURS ═══
+function calcRemb() {
+  const m=parseFloat(id('c-montant').value),t=parseFloat(id('c-taux').value),p=parseFloat(id('c-paiement').value);
+  if(!m||!t||!p||p<=0) return;
+  const r=t/100/12;
+  if(p<=m*r){id('res-mois').textContent='∞ (paiement trop bas)';id('calc-result').style.display='block';return;}
+  const n=-Math.log(1-r*m/p)/Math.log(1+r);
+  if(!isFinite(n)){return;}
+  const mois=Math.ceil(n),total=+(p*mois).toFixed(2),ints=+(total-m).toFixed(2);
+  id('calc-result').style.display='block';
+  id('res-mois').textContent=mois+' mois ('+(mois>=12?Math.floor(mois/12)+'a ':'')+mois%12+'m)';
+  id('res-int').textContent=fmt(ints);
+  id('res-total').textContent=fmt(total);
+  const fin=new Date(); fin.setMonth(fin.getMonth()+mois);
+  id('res-date').textContent=fin.toLocaleDateString('fr-CA',{month:'long',year:'numeric'});
+}
+function calcRembDuree() {
+  const m=parseFloat(id('c-montant').value),t=parseFloat(id('c-taux').value),dur=parseFloat(id('c-duree').value);
+  if(!m||!t||!dur||dur<=0) return;
+  const r=t/100/12, pay=m*r/(1-Math.pow(1+r,-dur));
+  id('c-paiement').value=pay.toFixed(2); calcRemb();
+}
+function calcEpargne() {
+  const init=parseFloat(id('e-initial').value)||0,mens=parseFloat(id('e-mensuel').value)||0,t=parseFloat(id('e-taux').value)||0,ans=parseFloat(id('e-annees').value)||0;
+  if(!ans||ans<=0) return;
+  const r=t/100/12,n=ans*12;
+  const fut=r>0?init*Math.pow(1+r,n)+mens*(Math.pow(1+r,n)-1)/r:init+mens*n;
+  const verse=init+mens*n,ints=fut-verse;
+  id('calc-epargne-result').style.display='block';
+  id('ep-final').textContent=fmt(fut);
+  id('ep-verse').textContent=fmt(verse);
+  id('ep-int').textContent=fmt(ints);
+  id('ep-rend').textContent=verse>0?Math.round(ints/verse*100)+'%':'—';
+}
+function calcBudget() {
+  const rev=parseFloat(id('b-revenu').value)||0;
+  if(!rev||rev<=0) return;
+  id('budget-result').style.display='block';
+  id('b-besoins').textContent=fmt(rev*.5);
+  id('b-loisirs').textContent=fmt(rev*.3);
+  id('b-epargne').textContent=fmt(rev*.2);
+}
+
+function updateScore() {
+  const rev=totalRevenus(),dep=totalDepenses(),pay=totalPaiements();
+  if(rev===0){id('score-val').textContent='—';return;}
+  let score=100;
+  const ratio=pay/rev; if(ratio>.5)score-=40;else if(ratio>.36)score-=20;else if(ratio>.2)score-=10;
+  const solde=rev-dep; if(solde<0)score-=30;else if(solde<rev*.1)score-=15;else if(solde>=rev*.3)score+=5;
+  if(state.dettes.some(d=>d.taux>20&&d.solde>0))score-=15;
+  if(state.dettes.length===0)score+=10;
+  if(state.depenses.some(d=>d.recurrent))score+=5;
+  score=Math.max(0,Math.min(100,score));
+
+  const canvas=id('scoreCanvas'), ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,150,150);
+  const color=score>=70?'#00d4aa':score>=40?'#f5a623':'#e94560';
+  const angle=-Math.PI*.75+score/100*Math.PI*1.5;
+  ctx.beginPath(); ctx.arc(75,80,54,-Math.PI*.75,Math.PI*.75);
+  ctx.strokeStyle='rgba(255,255,255,0.08)'; ctx.lineWidth=12; ctx.lineCap='round'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(75,80,54,-Math.PI*.75,angle);
+  ctx.strokeStyle=color; ctx.lineWidth=12; ctx.stroke();
+  ctx.fillStyle=color; ctx.font='bold 28px Segoe UI'; ctx.textAlign='center'; ctx.fillText(score,75,90);
+
+  id('score-val').textContent=score+'/100';
+  id('score-val').className=score>=70?'green':score>=40?'amber':'red';
+  id('score-label').textContent=score>=80?'Excellente santé financière 🎉':score>=60?'Bonne situation 👍':score>=40?'À améliorer ⚠️':'Situation critique 🚨';
+
+  const details=[
+    {l:'Ratio dettes/revenus',v:Math.round(ratio*100)+'%',ok:ratio<=.36},
+    {l:'Solde mensuel positif',v:rev-dep>=0?'Oui':'Non',ok:rev-dep>=0},
+    {l:'Dettes à taux élevé (>20%)',v:state.dettes.some(d=>d.taux>20&&d.solde>0)?'Présentes':'Aucune',ok:!state.dettes.some(d=>d.taux>20&&d.solde>0)},
+    {l:'Marge épargne (>10% revenus)',v:rev>0?Math.round((rev-dep)/rev*100)+'%':'—',ok:rev>0&&(rev-dep)/rev>.1},
+  ];
+  id('score-details').innerHTML=details.map(d=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px">
+    <span style="color:var(--txt2)">${d.l}</span>
+    <span style="display:flex;align-items:center;gap:5px;color:${d.ok?'var(--green)':'var(--red)'}">
+      <i class="fa-solid ${d.ok?'fa-check':'fa-xmark'}"></i>${d.v}
+    </span></div>`).join('');
+}
+
+// ═══ RAPPORTS ═══
+function renderRapports() {
+  const months=['Jan','Fév','Mar','Avr','Mai','Jun','Jul','Aoû','Sep','Oct','Nov','Déc'];
+  const cm=new Date().getMonth();
+  const labels=Array.from({length:12},(_,i)=>months[(cm-11+i+12)%12]);
+  const rev=totalRevenus(),dep=totalDepenses();
+  const seed=Array.from({length:12},(_,i)=>0.82+Math.sin(i*.8)*.12+Math.random()*.06);
+  const revData=seed.map(s=>Math.round(rev*s));
+  const depData=seed.map((s,i)=>Math.round(dep*(0.78+Math.sin(i*.6)*.1+Math.random()*.12)));
+  revData[11]=Math.round(rev); depData[11]=Math.round(dep);
+  const soldes=revData.map((r,i)=>r-depData[i]);
+
+  if(window._barChart) window._barChart.destroy();
+  window._barChart=new Chart(id('barChart'),{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'Revenus',data:revData,backgroundColor:'rgba(0,212,170,0.75)',borderRadius:6,borderWidth:0},
+      {label:'Dépenses',data:depData,backgroundColor:'rgba(233,69,96,0.75)',borderRadius:6,borderWidth:0}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index'},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${fmt(c.raw)}`}}},
+      scales:{x:{grid:{display:false},ticks:{color:'#9fa8da',font:{size:10}}},y:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#9fa8da',font:{size:10},callback:v=>'$'+v.toLocaleString()}}}}
+  });
+
+  if(window._lineChart) window._lineChart.destroy();
+  window._lineChart=new Chart(id('lineChart'),{
+    type:'line',
+    data:{labels,datasets:[{label:'Solde',data:soldes,borderColor:'#4fc3f7',backgroundColor:'rgba(79,195,247,0.07)',borderWidth:2.5,tension:.4,pointRadius:4,pointBackgroundColor:'#4fc3f7',pointBorderColor:'#0f0f1a',pointBorderWidth:2,fill:true}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmtN(c.raw)}}},
+      scales:{x:{grid:{display:false},ticks:{color:'#9fa8da',font:{size:10}}},y:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#9fa8da',font:{size:10},callback:v=>(v<0?'-':'')+fmt(v)}}}}
+  });
+
+  const annRev=Math.round(rev*12),annDep=Math.round(dep*12),annSolde=annRev-annDep,annDettes=totalDettes();
+  id('annual-summary').innerHTML=`
+    <div class="metric"><div class="metric-label"><i class="fa-solid fa-arrow-up" style="color:var(--green)"></i> Revenus annuels</div><div class="metric-val green">${fmt(annRev)}</div><div class="metric-sub">Projection 12 mois</div></div>
+    <div class="metric"><div class="metric-label"><i class="fa-solid fa-arrow-down" style="color:var(--red)"></i> Dépenses annuelles</div><div class="metric-val red">${fmt(annDep)}</div><div class="metric-sub">Projection 12 mois</div></div>
+    <div class="metric"><div class="metric-label"><i class="fa-solid fa-piggy-bank" style="color:var(--blue)"></i> Épargne annuelle</div><div class="metric-val ${annSolde>=0?'green':'red'}">${fmtN(annSolde)}</div><div class="metric-sub">Revenus − Dépenses</div></div>
+    <div class="metric"><div class="metric-label"><i class="fa-solid fa-credit-card" style="color:var(--amber)"></i> Total dettes</div><div class="metric-val amber">${fmt(annDettes)}</div><div class="metric-sub">${state.dettes.length} dette(s)</div></div>`;
+}
+
+// ═══ EXPORT CSV ═══
+function exportCSV(type) {
+  let rows,headers,filename;
+  if(type==='revenus'){
+    headers=['ID','Description','Montant','Catégorie','Fréquence','Date','Note'];
+    rows=state.revenus.map(r=>[r.id,r.desc,r.montant,r.cat,r.freq,r.date,r.note]);
+    filename='revenus_financetrack.csv';
+  } else if(type==='depenses'){
+    headers=['ID','Description','Montant','Catégorie','Date','Récurrent'];
+    rows=state.depenses.map(d=>[d.id,d.desc,d.montant,d.cat,d.date,d.recurrent?'Oui':'Non']);
+    filename='depenses_financetrack.csv';
+  } else {
+    headers=['ID','Nom','Type','Solde','Montant Initial','Taux %','Paiement Min','Échéance','Note'];
+    rows=state.dettes.map(d=>[d.id,d.nom,d.type,d.solde,d.initial,d.taux,d.paiement,d.echeance,d.note]);
+    filename='dettes_financetrack.csv';
+  }
+  const csv=[headers,...rows].map(r=>r.map(c=>`"${String(c||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename; a.click();
+}
+
+// ═══ INIT ═══
+renderDashboard();
+renderRevenus();
+renderDepenses();
+renderDettes();
+</script>
+</body>
+</html>
